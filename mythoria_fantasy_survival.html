@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MYTHORIA — Fantasy Survival</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101827;color:#fff;font-family:system-ui,-apple-system,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.panel{background:#101827bb;border:1px solid #ffffff30;border-radius:12px;padding:8px 10px;backdrop-filter:blur(8px);font-size:12px}
+#stats{display:flex;gap:10px;flex-wrap:wrap}.bar{display:inline-block;width:65px;height:7px;background:#344052;border-radius:8px;overflow:hidden;margin-left:4px;vertical-align:middle}.fill{display:block;height:100%;width:100%;background:#63d98b}
+#title{font-weight:900;letter-spacing:2px;font-size:15px}#hint{position:absolute;top:65px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;text-shadow:0 1px 4px #000}
+#bottom{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;gap:10px}
+#stick{width:118px;height:118px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;pointer-events:auto;position:relative;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;border-radius:50%;background:#ffffff88;left:33px;top:33px}
+.actions{display:flex;gap:7px;align-items:end;pointer-events:auto;flex-wrap:wrap;justify-content:end;max-width:65%}
+button{border:1px solid #ffffff55;background:#18283ddd;color:white;border-radius:12px;padding:11px 12px;font-weight:700;font-size:12px;min-width:54px;touch-action:manipulation}
+button:active{background:#49658a}#message{position:absolute;left:50%;bottom:145px;transform:translateX(-50%);background:#101827cc;padding:8px 12px;border-radius:10px;font-size:12px;white-space:nowrap}
+#inventory{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:5px;pointer-events:none}
+.slot{width:42px;height:42px;background:#101827cc;border:1px solid #ffffff55;border-radius:8px;text-align:center;font-size:10px;padding-top:4px}.slot b{display:block;font-size:18px}
+#start{position:fixed;inset:0;pointer-events:auto;background:linear-gradient(#101827d9,#101827ee);display:flex;align-items:center;justify-content:center;z-index:5;padding:22px;text-align:center}
+#start .box{max-width:440px;background:#18283ddd;border:1px solid #ffffff35;border-radius:20px;padding:24px}
+#start h1{letter-spacing:4px;margin:0 0 8px;font-size:28px}#start p{color:#d0d8e5;line-height:1.5;font-size:14px}
+#start button{position:relative;z-index:10;pointer-events:auto;cursor:pointer;font-size:16px;padding:14px 24px;background:#397a62}
+#error{display:none;position:fixed;inset:0;padding:30px;background:#101827;color:white;z-index:9}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="error">Could not load the 3D engine. Please open this page while connected to the internet.</div>
+<div id="hud">
+ <div class="top"><div class="panel"><div id="title">MYTHORIA</div><div>Fantasy Survival · Day <span id="day">1</span></div></div>
+ <div class="panel" id="stats"><span>❤ <span class="bar"><i class="fill" id="health"></i></span></span><span>🍖 <span class="bar"><i class="fill" id="food"></i></span></span><span>✦ <span id="crystals">0</span></span></div></div>
+ <div id="hint" class="panel">Explore · Mine · Craft · Survive</div><div id="cross">+</div>
+ <div id="message">Find glowing crystals and gather wood</div>
+ <div id="bottom"><div id="stick"><div id="nub"></div></div><div class="actions">
+ <button id="camera">CAM: 1P</button><button id="mine">MINE</button><button id="build">BUILD</button><button id="jump">JUMP</button>
+ </div></div>
+ <div id="inventory"><div class="slot"><b>🪵</b><span id="wood">0</span></div><div class="slot"><b>🪨</b><span id="stone">0</span></div><div class="slot"><b>💎</b><span id="gem">0</span></div></div>
+</div>
+<div id="start"><div class="box"><h1>MYTHORIA</h1><b>Fantasy Survival — Prototype 01</b><p>A mysterious voxel realm of ancient forests, crystal stones and floating ruins. Gather resources, build a shelter and survive.</p><p>Move with the left joystick. Drag the right side of the screen to look around. Switch between first-person and third-person camera.</p><button id="play" type="button" onclick="document.getElementById('start').style.display='none';document.getElementById('message').textContent='Loading the fantasy realm…';">ENTER THE REALM</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+// Make the start button work even if the 3D library is blocked or unavailable.
+const startScreen = document.getElementById('start');
+const errorScreen = document.getElementById('error');
+document.getElementById('play').addEventListener('click', () => {
+  startScreen.style.display = 'none';
+  if (!window.THREE) {
+    errorScreen.style.display = 'block';
+    errorScreen.textContent = '3D engine load nahi hua. Internet on karein aur page ko Safari mein dobara reload karein. Files preview ke bajaye Safari mein kholein.';
+  }
+});
+if(!window.THREE){errorScreen.style.display='block';errorScreen.textContent='3D engine load nahi hua. Internet on karein aur page ko Safari mein dobara reload karein.';return}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc4d8);scene.fog=new THREE.Fog(0x8bc4d8,28,75);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.getElementById('game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8f2ff,0x43513a,2));const sun=new THREE.DirectionalLight(0xfff0ce,2.4);sun.position.set(-15,25,12);sun.castShadow=true;scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:1});
+const grass=mat(0x578b52),soil=mat(0x75513c),rock=mat(0x737e89),wood=mat(0x80502d),leaf=mat(0x28664d),crystal=new THREE.MeshStandardMaterial({color:0x55e6ed,emissive:0x147d92,emissiveIntensity:1.3,roughness:.25}),water=new THREE.MeshStandardMaterial({color:0x328fba,transparent:true,opacity:.75});
+const cube=new THREE.BoxGeometry(1,1,1), blocks=[], targets=[];
+function block(x,y,z,m,kind='stone'){let o=new THREE.Mesh(cube,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);blocks.push(o);if(kind!=='ground')targets.push({o,kind});return o}
+for(let x=-15;x<=15;x++)for(let z=-15;z<=15;z++){let h=0;if(Math.sin(x*.34)*Math.cos(z*.29)>.78)h=1;block(x,-.5,z,grass,'ground');if(h)block(x,.5,z,grass,'ground');}
+const ground2=new THREE.Mesh(new THREE.PlaneGeometry(200,200),water);ground2.rotation.x=-Math.PI/2;ground2.position.y=-1.04;scene.add(ground2);
+function tree(x,z){block(x,.5,z,wood,'wood');block(x,1.5,z,wood,'wood');for(let y=1;y<4;y++)for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(Math.abs(dx)+Math.abs(dz)<3)block(x+dx,y+1,z+dz,leaf,'wood')}
+for(const p of [[-8,-7],[-10,5],[7,-9],[10,5],[3,10],[-3,12],[12,-2],[-13,-1]])tree(...p);
+for(const p of [[-5,-3],[5,4],[9,-4],[-11,9],[1,-12]]){let o=block(p[0],.5,p[1],crystal,'crystal');o.scale.set(.65,1.5,.65);o.rotation.y=.4}
+for(let i=0;i<18;i++){let x=Math.round(Math.sin(i*8.3)*13),z=Math.round(Math.cos(i*4.7)*13);if(Math.abs(x)<3&&Math.abs(z)<3)continue;block(x,.5,z,rock,'stone')}
+const avatar=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.55,.8,.35),mat(0x476a9a));body.position.y=.95;avatar.add(body);const head=new THREE.Mesh(new THREE.BoxGeometry(.42,.42,.42),mat(0xd9ad83));head.position.y=1.58;avatar.add(head);const hair=new THREE.Mesh(new THREE.BoxGeometry(.44,.15,.44),mat(0x392c28));hair.position.y=1.82;avatar.add(hair);scene.add(avatar);
+let pos=new THREE.Vector3(0,0,0),yaw=0,pitch=0,third=false,health=100,food=100,woodN=0,stoneN=0,gemN=0,day=1,elapsed=0,velY=0,onGround=true,buildMode=false;
+const keys={};let joy={x:0,y:0};let lookTouch=null;
+function updateHud(){document.getElementById('health').style.width=health+'%';document.getElementById('food').style.width=food+'%';document.getElementById('wood').textContent=woodN;document.getElementById('stone').textContent=stoneN;document.getElementById('gem').textContent=gemN;document.getElementById('crystals').textContent=gemN}
+function say(s){document.getElementById('message').textContent=s;clearTimeout(say.t);say.t=setTimeout(()=>document.getElementById('message').textContent='Explore · Mine · Craft · Survive',2400)}
+function nearest(){let best=null,dist=3.5;let dir=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));let origin=pos.clone().add(new THREE.Vector3(0,1.45,0));for(const t of targets){if(!t.o.parent)continue;let v=t.o.position.clone().sub(origin),d=v.length();if(d<dist&&v.normalize().dot(dir)>.55){dist=d;best=t}}return best}
+function mine(){let t=nearest();if(!t){say('Move closer and aim at a resource');return}scene.remove(t.o);t.o.parent=null;if(t.kind==='wood')woodN++;else if(t.kind==='crystal')gemN++;else stoneN++;updateHud();say('Collected '+t.kind+'!')}
+function build(){if(woodN<2){say('Need 2 wood to build a block');return}woodN-=2;let x=Math.round(pos.x-Math.sin(yaw)*2),z=Math.round(pos.z-Math.cos(yaw)*2);block(x,.5,z,wood,'built');updateHud();say('Shelter block placed')}
+function jump(){if(onGround){velY=7;onGround=false}}
+document.getElementById('mine').onclick=mine;document.getElementById('build').onclick=build;document.getElementById('jump').onclick=jump;document.getElementById('camera').onclick=()=>{third=!third;document.getElementById('camera').textContent=third?'CAM: 3P':'CAM: 1P';avatar.visible=third;say(third?'Third-person view':'First-person view')};
+
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')jump();if(e.key.toLowerCase()==='e')mine();if(e.key.toLowerCase()==='b')build()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let active=false;
+stick.addEventListener('pointerdown',e=>{active=true;stick.setPointerCapture(e.pointerId);moveJoy(e)});stick.addEventListener('pointermove',e=>{if(active)moveJoy(e)});stick.addEventListener('pointerup',()=>{active=false;joy.x=joy.y=0;nub.style.transform='translate(0,0)'});
+function moveJoy(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),k=Math.min(1,48/(l||1));dx*=k;dy*=k;joy.x=dx/48;joy.y=dy/48;nub.style.transform=`translate(${dx}px,${dy}px)`}
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.35&&e.clientY>innerHeight*.5)return;lookTouch={x:e.clientX,y:e.clientY,id:e.pointerId};renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(lookTouch&&lookTouch.id===e.pointerId){yaw-=(e.clientX-lookTouch.x)*.006;pitch=Math.max(-.9,Math.min(.9,pitch+(e.clientY-lookTouch.y)*.004));lookTouch.x=e.clientX;lookTouch.y=e.clientY}});
+renderer.domElement.addEventListener('pointerup',()=>lookTouch=null);
+let last=performance.now();function loop(now){requestAnimationFrame(loop);let dt=Math.min(.04,(now-last)/1000);last=now;elapsed+=dt;
+let f=(keys.w?1:0)-(keys.s?1:0)-joy.y,r=(keys.d?1:0)-(keys.a?1:0)+joy.x;let speed=4.2,forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));pos.addScaledVector(forward,f*speed*dt);pos.addScaledVector(right,r*speed*dt);pos.x=Math.max(-14,Math.min(14,pos.x));pos.z=Math.max(-14,Math.min(14,pos.z));
+velY-=18*dt;pos.y+=velY*dt;if(pos.y<0){pos.y=0;velY=0;onGround=true}
+avatar.position.set(pos.x,pos.y,pos.z);avatar.rotation.y=yaw;
+if(third){let offset=new THREE.Vector3(Math.sin(yaw)*4,2.5,Math.cos(yaw)*4);camera.position.copy(pos).add(new THREE.Vector3(0,1.6,0)).add(offset);camera.lookAt(pos.x,pos.y+1,pos.z)}else{camera.position.set(pos.x,pos.y+1.55,pos.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0)}
+food=Math.max(0,food-dt*.22);if(food===0)health=Math.max(0,health-dt*.7);if(elapsed>90){day++;elapsed=0;document.getElementById('day').textContent=day}if(health<=0){health=100;food=65;pos.set(0,0,0);say('You awakened at the ancient shrine')}
+updateHud();sun.position.set(Math.cos(elapsed/90)*18,23,Math.sin(elapsed/90)*18);renderer.render(scene,camera)}
+requestAnimationFrame(loop);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+updateHud();
+})();
+</script>
+</body></html>
